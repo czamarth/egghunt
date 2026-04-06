@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hubertka: Vajíčkový lov</title>
+  <style>
+    :root {
+      --ink: #203040;
+      --card: rgba(255,255,255,0.82);
+      --shadow: 0 18px 40px rgba(0,0,0,0.14);
+      --radius: 28px;
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #cfeeff 0%, #f4fbff 40%, #fff1c9 41%, #bfe8a3 41.5%, #82cc63 100%);
+      color: var(--ink);
+      overflow: hidden;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app {
+      width: min(100vw, 560px);
+      height: min(100vh, 980px);
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 22% 10%, rgba(255,255,255,0.9) 0 10%, transparent 11%),
+        radial-gradient(circle at 78% 12%, rgba(255,255,255,0.88) 0 9%, transparent 10%),
+        linear-gradient(180deg, #d7f2ff 0%, #f6fcff 42%, #cdeca3 42.5%, #8ed06b 100%);
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0 0 auto 0;
+      padding: 14px 14px 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      background: rgba(255,255,255,0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.55);
+      border-radius: 20px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+    }
+
+    .brand { display: flex; flex-direction: column; line-height: 1.05; }
+    .brand strong { font-size: 15px; }
+    .brand span { font-size: 12px; opacity: 0.8; }
+    .pill {
+      background: rgba(255,255,255,0.9);
+      border-radius: 999px;
+      padding: 8px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: 92px 18px 20px;
+      box-sizing: border-box;
+      z-index: 2;
+    }
+    .screen.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.75);
+      backdrop-filter: blur(8px);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .hero { text-align: center; padding: 24px 18px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.05; margin-bottom: 10px; }
+    h2 { font-size: clamp(24px, 5vw, 34px); line-height: 1.1; margin-bottom: 8px; }
+    p { font-size: 16px; line-height: 1.45; }
+    .emoji-row { font-size: 46px; letter-spacing: 4px; margin: 8px 0 10px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      margin: 12px 0 6px;
+      text-align: left;
+    }
+
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 0;
+      border-radius: 18px;
+      padding: 14px 15px;
+      font-size: 16px;
+      outline: none;
+      background: rgba(255,255,255,0.95);
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+    }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(180deg, #ff9c49, #ff7a24);
+      box-shadow: 0 12px 22px rgba(255, 122, 36, 0.30);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button.secondary {
+      background: linear-gradient(180deg, #6d8cff, #4f6fed);
+      box-shadow: 0 12px 22px rgba(79, 111, 237, 0.28);
+    }
+
+    button.ghost {
+      background: rgba(255,255,255,0.92);
+      color: var(--ink);
+      box-shadow: none;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+
+    .tiny { font-size: 13px; opacity: 0.76; line-height: 1.4; }
+
+    .scene-title {
+      position: absolute;
+      top: 88px;
+      left: 18px;
+      right: 18px;
+      z-index: 5;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .scene-title .bubble {
+      display: inline-block;
+      background: rgba(255,255,255,0.84);
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      box-shadow: var(--shadow);
+      font-size: 14px;
+      max-width: 100%;
+    }
+
+    .game-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .game-area {
+      position: absolute;
+      inset: 0;
+      padding-top: 120px;
+      box-sizing: border-box;
+    }
+
+    .hill {
+      position: absolute;
+      width: 140%;
+      height: 30%;
+      left: -20%;
+      bottom: 16%;
+      border-radius: 50% 50% 0 0;
+      background: linear-gradient(180deg, #68cd64, #3e9f4d);
+      box-shadow: inset 0 18px 0 rgba(255,255,255,0.12);
+    }
+
+    .hut {
+      position: absolute;
+      right: 12%;
+      bottom: 22%;
+      width: 110px;
+      height: 82px;
+      background: linear-gradient(180deg, #f8e0b6, #e9c88e);
+      border-radius: 16px 16px 12px 12px;
+      box-shadow: inset 0 -10px 0 rgba(0,0,0,0.05);
+    }
+    .hut:before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: -30px;
+      width: 0;
+      height: 0;
+      border-left: 63px solid transparent;
+      border-right: 63px solid transparent;
+      border-bottom: 34px solid #8b5e3c;
+      filter: drop-shadow(0 4px 0 rgba(0,0,0,0.05));
+    }
+    .hut:after {
+      content: "Hubertka";
+      position: absolute;
+      inset: auto 0 7px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 900;
+      color: #7a4d25;
+    }
+
+    .tree {
+      position: absolute;
+      bottom: 20%;
+      width: 26px;
+      height: 76px;
+      background: linear-gradient(180deg, #8b5a36, #6f4224);
+      border-radius: 14px;
+      box-shadow: inset 0 -6px 0 rgba(0,0,0,0.08);
+    }
+    .tree:before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 48px;
+      width: 88px;
+      height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 40%, #93e07f, #39a34d 80%);
+      box-shadow: inset 0 -10px 0 rgba(0,0,0,0.06);
+    }
+
+    .basket {
+      position: absolute;
+      left: 50%;
+      bottom: 9%;
+      transform: translateX(-50%);
+      width: 92px;
+      height: 74px;
+      z-index: 4;
+      filter: drop-shadow(0 12px 14px rgba(0,0,0,0.18));
+    }
+    .basket:before {
+      content: "";
+      position: absolute;
+      left: 13px;
+      right: 13px;
+      bottom: 0;
+      top: 18px;
+      background: linear-gradient(180deg, #d38a44, #a86725);
+      border-radius: 0 0 18px 18px;
+      clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+    }
+    .basket:after {
+      content: "";
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 0;
+      height: 28px;
+      border: 6px solid #a86725;
+      border-bottom: 0;
+      border-radius: 18px 18px 0 0;
+    }
+
+    .basket-label {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 2px;
+      background: rgba(255,255,255,0.88);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 800;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+
+    .egg {
+      position: absolute;
+      font-size: 34px;
+      will-change: transform;
+      filter: drop-shadow(0 8px 8px rgba(0,0,0,0.12));
+    }
+
+    .prompt-box {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 164px;
+      z-index: 6;
+      width: min(92%, 420px);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .prompt-box .card { padding: 14px 16px; }
+    .prompt-box strong { font-size: 17px; }
+    .prompt-box .sub { font-size: 13px; opacity: 0.8; margin-top: 4px; line-height: 1.35; }
+
+    .end-art { font-size: 66px; text-align: center; margin: 2px 0 8px; }
+
+    .footer-note {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      z-index: 12;
+      text-align: center;
+      font-size: 11px;
+      opacity: 0.62;
+      pointer-events: none;
+    }
+
+    .flash {
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0);
+      pointer-events: none;
+      transition: background 180ms ease;
+      z-index: 11;
+    }
+    .flash.on { background: rgba(255,255,255,0.26); }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="hud">
+      <div class="topbar">
+        <div class="brand">
+          <strong>Hubertka: Vajíčkový lov</strong>
+          <span>pro Vendu a Alexe</span>
+        </div>
+        <div class="pill" id="hudText">0 / 20</div>
+      </div>
+    </div>
+
+    <div class="screen active" id="screenStart">
+      <div class="card hero">
+        <div class="emoji-row">🐇🥚⛰️</div>
+        <h1>Chytej vajíčka na Hubertce</h1>
+        <p style="margin-top:10px;">Vendu a Alex čeká velikonoční koš. Hra se postupně zrychluje. Chyťte co nejvíc vajec a vyhněte se pastím.</p>
+
+        <label for="name1">Jméno hráče 1</label>
+        <input id="name1" value="Venda" maxlength="16" />
+
+        <label for="name2">Jméno hráče 2</label>
+        <input id="name2" value="Alex" maxlength="16" />
+
+        <div class="row" style="margin-top:14px;">
+          <button id="startBtn">Spustit hru</button>
+          <button class="secondary" id="modeBtn">Režim: společně</button>
+        </div>
+
+        <p class="tiny" style="margin-top:12px;">Doporučení: jeden telefon, prst jako koš, žádné další obrazovky. Funguje přímo v prohlížeči.</p>
+      </div>
+    </div>
+
+    <div class="screen" id="screenGame">
+      <div class="scene-title"><div class="bubble" id="sceneBubble">Chytejte vajíčka u Hubertky.</div></div>
+      <div class="game-wrap">
+        <div class="game-area" id="gameArea">
+          <div class="hut"></div>
+          <div class="hill"></div>
+          <div class="tree" style="left:8%; height:70px;"></div>
+          <div class="tree" style="left:18%; height:82px;"></div>
+          <div class="tree" style="left:70%; height:76px;"></div>
+          <div class="tree" style="left:84%; height:66px;"></div>
+          <div class="basket" id="basket"><div class="basket-label" id="basketLabel">společný koš</div></div>
+          <div class="prompt-box" id="promptBox">
+            <div class="card">
+              <strong id="promptTitle">Tapni nebo chyť košem</strong>
+              <div class="sub" id="promptSub">Dobrá vajíčka jsou žlutá, červené jsou past.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="flash" id="flash"></div>
+      <div class="footer-note">Koš se hýbe prstem. Hra se po chvíli sama zrychluje.</div>
+    </div>
+
+    <div class="screen" id="screenEnd">
+      <div class="card hero">
+        <div class="end-art">🏆🐇🥚</div>
+        <h2 id="endTitle">Poklad Hubertky je otevřen</h2>
+        <p style="margin-top:10px;" id="endText">Venda a Alex sebrali dost vajec. Teď už jen běžte pro odměnu.</p>
+        <div style="margin-top:14px; display:grid; gap:10px;">
+          <button id="restartBtn">Hrát znovu</button>
+          <button class="ghost" id="copyBtn">Zkopírovat závěrečný text</button>
+        </div>
+        <p class="tiny" id="endLine" style="margin-top:12px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const app = document.getElementById('app');
+    const hudText = document.getElementById('hudText');
+    const screenStart = document.getElementById('screenStart');
+    const screenGame = document.getElementById('screenGame');
+    const screenEnd = document.getElementById('screenEnd');
+    const gameArea = document.getElementById('gameArea');
+    const basket = document.getElementById('basket');
+    const basketLabel = document.getElementById('basketLabel');
+    const sceneBubble = document.getElementById('sceneBubble');
+    const flash = document.getElementById('flash');
+    const promptTitle = document.getElementById('promptTitle');
+    const promptSub = document.getElementById('promptSub');
+    const modeBtn = document.getElementById('modeBtn');
+    const name1 = document.getElementById('name1');
+    const name2 = document.getElementById('name2');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const endTitle = document.getElementById('endTitle');
+    const endText = document.getElementById('endText');
+    const endLine = document.getElementById('endLine');
+
+    let mode = 'co-op';
+    let state = 'start';
+    let score = 0;
+    const targetScore = 20;
+    let speed = 0.85;
+    let spawnDelay = 900;
+    let activeItems = [];
+    let basketX = 50;
+    let gameTimer = null;
+    let spawnTimer = null;
+    let playerA = 'Venda';
+    let playerB = 'Alex';
+    let resultText = '';
+
+    function showScreen(which) {
+      [screenStart, screenGame, screenEnd].forEach(s => s.classList.remove('active'));
+      which.classList.add('active');
+    }
+
+    function setBasket(xPercent) {
+      basketX = Math.max(8, Math.min(92, xPercent));
+      basket.style.left = basketX + '%';
+      basket.style.transform = 'translateX(-50%)';
+    }
+
+    function resetGame() {
+      score = 0;
+      speed = 0.85;
+      spawnDelay = 900;
+      activeItems.forEach(el => el.remove());
+      activeItems = [];
+      clearInterval(gameTimer);
+      clearInterval(spawnTimer);
+      setBasket(50);
+      hudText.textContent = `0 / ${targetScore}`;
+      basketLabel.textContent = mode === 'co-op' ? 'společný koš' : 'koš';
+      sceneBubble.textContent = 'Chytejte vajíčka u Hubertky.';
+      promptTitle.textContent = 'Tapni nebo chyť košem';
+      promptSub.textContent = 'Dobrá vajíčka jsou žlutá, červené jsou past.';
+    }
+
+    function startGame() {
+      playerA = (name1.value || 'Venda').trim();
+      playerB = (name2.value || 'Alex').trim();
+      resetGame();
+      showScreen(screenGame);
+      state = 'game';
+      runGameLoop();
+      scheduleSpawn();
+    }
+
+    function scheduleSpawn() {
+      clearInterval(spawnTimer);
+      spawnTimer = setInterval(spawnItem, spawnDelay);
+    }
+
+    function spawnItem() {
+      if (state !== 'game') return;
+      const item = document.createElement('div');
+      item.className = 'egg';
+      item.textContent = ['🥚', '🥚', '🪺', '🌼'][Math.floor(Math.random() * 4)];
+      item.style.left = (8 + Math.random() * 84) + '%';
+      item.style.top = '-12%';
+      item.dataset.y = '-12';
+      item.dataset.x = parseFloat(item.style.left);
+      item.dataset.speed = (speed + Math.random() * 0.55).toFixed(2);
+      item.style.fontSize = (28 + Math.random() * 10) + 'px';
+      item.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        catchEgg(item);
+      });
+      gameArea.appendChild(item);
+      activeItems.push(item);
+    }
+
+    function catchEgg(item) {
+      if (!item || item.removed) return;
+      item.removed = true;
+      item.style.transition = 'transform 150ms ease, opacity 150ms ease';
+      item.style.transform = 'scale(1.35)';
+      item.style.opacity = '0';
+      setTimeout(() => item.remove(), 180);
+      activeItems = activeItems.filter(x => x !== item);
+
+      score += 1;
+      flash.classList.add('on');
+      setTimeout(() => flash.classList.remove('on'), 80);
+
+      hudText.textContent = `${score} / ${targetScore}`;
+      promptSub.textContent = `${playerA} a ${playerB}: ${score} / ${targetScore}`;
+
+      if (score % 4 === 0) {
+        speed += 0.18;
+        spawnDelay = Math.max(420, spawnDelay - 90);
+        scheduleSpawn();
+        promptTitle.textContent = 'Rychleji!';
+        setTimeout(() => {
+          if (state === 'game') promptTitle.textContent = 'Tapni nebo chyť košem';
+        }, 700);
+      }
+
+      if (score >= targetScore) finishGame();
+    }
+
+    function finishGame() {
+      state = 'end';
+      clearInterval(spawnTimer);
+      clearInterval(gameTimer);
+      endTitle.textContent = 'Poklad Hubertky je otevřen';
+      endText.textContent = 'Venda a Alex sebrali dost vajec. Teď už jen běžte pro odměnu.';
+      resultText = `${playerA} a ${playerB} našli všechna vajíčka na Hubertce. Poklad je připraven.`;
+      endLine.textContent = resultText;
+      showScreen(screenEnd);
+    }
+
+    function runGameLoop() {
+      clearInterval(gameTimer);
+      gameTimer = setInterval(() => {
+        if (state !== 'game') return;
+        activeItems.slice().forEach(item => {
+          if (!item || item.removed) return;
+          const y = parseFloat(item.dataset.y) + parseFloat(item.dataset.speed);
+          item.dataset.y = y;
+          const x = parseFloat(item.dataset.x);
+          item.style.transform = `translate(${(x - 50).toFixed(2)}vw, ${y.toFixed(2)}vh)`;
+
+          const basketRect = basket.getBoundingClientRect();
+          const itemRect = item.getBoundingClientRect();
+          const overlap = !(itemRect.right < basketRect.left + 6 || itemRect.left > basketRect.right - 6 || itemRect.bottom < basketRect.top || itemRect.top > basketRect.bottom);
+          if (overlap) catchEgg(item);
+
+          if (y > 92) {
+            item.removed = true;
+            item.remove();
+            activeItems = activeItems.filter(x => x !== item);
+          }
+        });
+      }, 24);
+    }
+
+    function moveBasket(clientX) {
+      if (state !== 'game') return;
+      const rect = app.getBoundingClientRect();
+      const xPercent = ((clientX - rect.left) / rect.width) * 100;
+      setBasket(xPercent);
+    }
+
+    app.addEventListener('pointermove', (e) => {
+      if (e.buttons || e.pointerType === 'touch') moveBasket(e.clientX);
+    });
+    app.addEventListener('pointerdown', (e) => moveBasket(e.clientX));
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+
+    modeBtn.addEventListener('click', () => {
+      mode = mode === 'co-op' ? 'challenge' : 'co-op';
+      modeBtn.textContent = 'Režim: ' + (mode === 'co-op' ? 'společně' : 'na body');
+      basketLabel.textContent = mode === 'co-op' ? 'společný koš' : 'koš';
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(resultText || endLine.textContent || '');
+        copyBtn.textContent = 'Zkopírováno';
+        setTimeout(() => copyBtn.textContent = 'Zkopírovat závěrečný text', 1000);
+      } catch {
+        alert('Kopírování se nepodařilo.');
+      }
+    });
+
+    setBasket(50);
+  </script>
+</body>
+</html>
